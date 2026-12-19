@@ -237,7 +237,11 @@ const CONFIG = {
 
   // URL del villancico (mp3). Déjalo vacío '' si no quieres música.
   // Ej: 'musica/villancico.mp3' o 'https://.../villancico.mp3'
-  musicaURL: 'https://commons.wikimedia.org/wiki/Special:FilePath/Jingle_Bells_(Calm)_(ISRC_USUAN1100188).mp3',
+  musicaURL: 'musica/villancico.mp3',
+  // Respaldo por si el archivo local no carga
+  musicaRespaldo: 'https://upload.wikimedia.org/wikipedia/commons/8/8a/Jingle_Bells_%28Calm%29_%28ISRC_USUAN1100188%29.mp3',
+  // Crédito de la música (licencia CC BY 3.0: hay que mencionar al autor)
+  musicaCredito: '🎶 "Jingle Bells (Calm)" · Kevin MacLeod (incompetech.com) · CC BY 3.0',
 
   textos: {
     consola: 'decorando con amor',
@@ -1545,17 +1549,28 @@ const GIFTS = [giftRainbow, giftRoses, giftCoupon, giftTulips, giftSnowflake];
    MÚSICA OPCIONAL (nunca se reproduce sola)
    ===================================================================== */
 const audio = new Audio();
-audio.loop = true; audio.volume = 0.45; audio.preload = 'none';
+audio.loop = true; audio.volume = 0.5; audio.preload = 'none';
 const musicBtn = $('#musicBtn');
+let creditShown = false;
+function setMusicOn(on) { musicBtn.textContent = on ? '🔊' : '🔇'; musicBtn.classList.toggle('on', on); }
+// Intenta reproducir una lista de fuentes, una tras otra, hasta que alguna funcione
+function playFrom(sources) {
+  const src = sources[0];
+  if (!src) { setMusicOn(false); toast(CONFIG.textos.musicaError); return; }
+  if (audio.dataset.src !== src) { audio.src = src; audio.dataset.src = src; audio.load(); }
+  audio.play().then(() => {
+    setMusicOn(true);
+    if (!creditShown && CONFIG.musicaCredito) { creditShown = true; toast(CONFIG.musicaCredito); }
+  }).catch(err => {
+    // NotAllowedError = el navegador bloqueó el sonido; otro error = el archivo no cargó
+    if (err && err.name === 'NotAllowedError') { setMusicOn(false); toast(CONFIG.textos.musicaError); }
+    else playFrom(sources.slice(1));
+  });
+}
 musicBtn.addEventListener('click', () => {
   if (!CONFIG.musicaURL) { toast(CONFIG.textos.musicaFalta); return; }
-  if (audio.paused) {
-    if (!audio.src) audio.src = CONFIG.musicaURL;
-    audio.play().then(() => { musicBtn.textContent = '🔊'; musicBtn.classList.add('on'); })
-      .catch(() => toast(CONFIG.textos.musicaError));
-  } else {
-    audio.pause(); musicBtn.textContent = '🔇'; musicBtn.classList.remove('on');
-  }
+  if (audio.paused) playFrom([CONFIG.musicaURL, CONFIG.musicaRespaldo].filter(Boolean));
+  else { audio.pause(); setMusicOn(false); }
 });
 
 /* =====================================================================
